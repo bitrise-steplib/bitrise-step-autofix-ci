@@ -195,6 +195,16 @@ func (s Step) setRemoteURL(url string) error {
 	return nil
 }
 
+// getConfiguredRemoteURL returns origin's URL as stored in git config, without insteadOf rewrites applied.
+func (s Step) getConfiguredRemoteURL() (string, error) {
+	out, err := s.commandFactory.Create("git", []string{"config", "--get", "remote.origin.url"}, nil).RunAndReturnTrimmedCombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("get configured remote URL: %w", err)
+	}
+	return out, nil
+}
+
+// getRemoteURL returns origin's URL as git would actually use it, after applying insteadOf rewrites.
 func (s Step) getRemoteURL() (string, error) {
 	out, err := s.commandFactory.Create("git", []string{"remote", "get-url", "origin"}, nil).RunAndReturnTrimmedCombinedOutput()
 	if err != nil {
