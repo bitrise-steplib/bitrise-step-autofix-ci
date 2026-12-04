@@ -47,7 +47,7 @@ func New(
 	}
 }
 
-func (s Step) Run() (Result, error) {
+func (s Step) Run() (result Result, err error) {
 	var input Input
 	if err := s.inputParser.Parse(&input); err != nil {
 		return Result{}, fmt.Errorf("parse inputs: %w", err)
@@ -55,12 +55,29 @@ func (s Step) Run() (Result, error) {
 	stepconf.Print(input)
 	s.logger.EnableDebugLog(input.Verbose)
 
-	if input.GitRemoteURL != "" {
+	originalRemoteURL, err := s.getConfiguredRemoteURL()
+	if err != nil {
+		return Result{}, fmt.Errorf("read configured remote URL: %w", err)
+	}
+
+	if input.GitRemoteURL != "" && input.GitRemoteURL != originalRemoteURL {
 		if err := s.setRemoteURL(input.GitRemoteURL); err != nil {
 			return Result{}, fmt.Errorf("set remote URL: %w", err)
 		}
+
+		defer func() {
+			if restoreErr := s.setRemoteURL(originalRemoteURL); restoreErr != nil {
+				restoreErr = fmt.Errorf("restore original remote URL: %w", restoreErr)
+				if err == nil {
+					err = restoreErr
+				} else {
+					s.logger.Warnf("%s", restoreErr)
+				}
+			}
+		}()
 	}
 
+	// Detect SSH vs HTTPS from the URL git will actually connect to, after insteadOf rewrites.
 	remoteURL, err := s.getRemoteURL()
 	if err != nil {
 		return Result{}, fmt.Errorf("detect remote URL: %w", err)
